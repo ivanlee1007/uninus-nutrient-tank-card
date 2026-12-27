@@ -16,7 +16,11 @@
  *    truth: the same number entity the control side uses).
  */
 
-export const CARD_VERSION = "0.1.0";
+// Injected by scripts/build.mjs from package.json at build time; the
+// typeof guard keeps `node --test` (which imports this module directly,
+// without the bundler's define) working.
+export const CARD_VERSION =
+  typeof __CARD_VERSION__ !== "undefined" ? __CARD_VERSION__ : "0.0.0-dev";
 
 export const METRICS = ["ph", "ec", "do", "temp"];
 export const MNAME = { ph: "pH", ec: "EC", do: "DO", temp: "水溫" };

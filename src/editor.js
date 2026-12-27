@@ -353,9 +353,11 @@ export class NutrientTankCardEditor extends HTMLElement {
   _onChange(event) {
     const t = event.target;
     if (!t || !t.matches) return;
-    // HA custom controls handle their own listeners — never double-dispatch.
-    const tag = t.tagName;
-    if (tag === "HA-ENTITY-PICKER" || tag === "HA-SWITCH" || tag === "HA-SELECTOR") return;
+    // HA custom controls — AND any native events bubbling out of their innards
+    // (the real entity picker contains an input) — are handled by their own
+    // dedicated listeners. Without this guard a bubbled change would be
+    // processed twice: once by closest([data-tf]) and once by value-changed.
+    if (t.closest && t.closest("ha-entity-picker,ha-switch,ha-selector")) return;
 
     if (t.matches("[data-df='mode']")) {
       const display = this._work.display || (this._work.display = {});

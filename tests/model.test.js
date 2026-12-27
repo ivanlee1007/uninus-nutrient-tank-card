@@ -60,7 +60,10 @@ const fullConfig = () => ({
 
 // ------------------------------------------------------------------ constants
 test("constants are frozen in shape", () => {
-  assert.equal(CARD_VERSION, "0.1.0");
+  // Under `node --test` there is no bundler `define`, so the build-time
+  // injection guard must yield the dev sentinel (the built bundle carries
+  // the real package.json version — verified separately via the banner).
+  assert.equal(CARD_VERSION, "0.0.0-dev");
   assert.deepEqual(METRICS, ["ph", "ec", "do", "temp"]);
   assert.equal(MNAME.temp, "水溫");
   assert.equal(DP.level, 2);
