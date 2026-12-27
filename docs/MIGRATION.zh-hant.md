@@ -54,7 +54,7 @@ display:
 | 舊（config entry options） | 新（卡片 YAML） | 備註 |
 |---|---|---|
 | `name` | `tank.name` | 相同語意 |
-| `subtitle` | `tank.subtitle` | 相同語意 |
+| `subtitle` | `tank.subtitle` | 語意不同：新卡（v0.1.4起）留白＝不顯示副標；舊卡留白時顯示預設「水耕養液監測」 |
 | `level_sensor` | `tank.level_sensor` | m／cm／mm 單位自動換算（相同） |
 | `scale_max` | `tank.scale_max` | 綁定了液位感測器時必填（相同跨欄規則） |
 | `refill_low` / `refill_high` | `tank.refill_low` / `tank.refill_high` | 補水帶；low＜high、high≤scale_max（相同跨欄規則） |

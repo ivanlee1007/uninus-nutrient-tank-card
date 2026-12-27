@@ -45,7 +45,7 @@ Home Assistant Lovelace 卡片——養液桶**純顯示**：液位動畫、水�
 type: custom:uninus-nutrient-tank-card
 tank:
   name: 養液桶 (1-1)          # 必填
-  subtitle: 葉萵苣            # 選填
+  subtitle: 葉萵苣            # 選填；留白＝不顯示副標（v0.1.4起）
   level_sensor: sensor.t1_level   # 液位（m／cm／mm 皆可）
   scale_max: 1.8              # 量程上限（m）
   refill_low: 0.4             # 補水帶下限（m）

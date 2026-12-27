@@ -142,7 +142,7 @@ with sync_playwright() as pw:
         pills: [...r.querySelectorAll('.anom-area .pill')].map(p => p.textContent),
         levelVal: r.querySelector('[data-val="level"]')?.textContent,
         phVal: r.querySelector('.mpanel[data-m="ph"] [data-val]')?.textContent,
-        phSrc: r.querySelector('.mpanel[data-m="ph"] .rbar-src')?.textContent,
+        srcRows: r.querySelectorAll('.rbar-src').length,
         ecUnit: r.querySelector('.mpanel[data-m="ec"] .mp-unit')?.textContent,
         swState: r.querySelector('[data-slot="sw-state-3"]')?.textContent,
         healthLevel: r.querySelector('[data-slot="health-level-5"]')?.textContent,
@@ -160,7 +160,7 @@ with sync_playwright() as pw:
     check("all-normal pill", got["pills"] == ["所有警戒正常"], str(got["pills"]))
     check("level 1.15", got["levelVal"] == "1.15", str(got["levelVal"]))
     check("ph 5.91 (entity range)", got["phVal"] == "5.91", str(got["phVal"]))
-    check("ph range source = entity", "實體" in (got["phSrc"] or ""), str(got["phSrc"]))
+    check("src footnote removed everywhere", got["srcRows"] == 0, str(got["srcRows"]))
     check("ec unit mS/cm", got["ecUnit"] == "mS/cm", str(got["ecUnit"]))
     check("switch state 關閉", got["swState"] == "關閉", str(got["swState"]))
     check("health 良好", got["healthLevel"] == "良好", str(got["healthLevel"]))
@@ -216,14 +216,18 @@ with sync_playwright() as pw:
         dark: r.querySelector('.shell').classList.contains('dark'),
         mode: r.querySelector('.shell').dataset.displayMode,
         vesselScale: getComputedStyle(r.querySelector('.vessel')).transform,
+        wrapH: Math.round(r.querySelector('.vessel-wrap').getBoundingClientRect().height),
       };
     }""".replace("__TAG__", TAG))
     check("dark class applied", got3["dark"])
     check("compact mode attr", got3["mode"] == "compact", str(got3["mode"]))
-    check("compact vessel scaled", got3["vesselScale"].startswith("matrix"), str(got3["vesselScale"]))
+    # v0.1.4: compact vessel renders at natural size (no scale) inside a 96px wrap
+    check("compact vessel unscaled", got3["vesselScale"] in ("none", "matrix(1, 0, 0, 1, 0, 0)"), str(got3["vesselScale"]))
+    check("compact vessel-wrap 96px", got3["wrapH"] == 96, str(got3["wrapH"]))
 
-    # ---- dashboard column width: 4-col sections view gives ~424px cards;
-    #      subcards MUST be two columns there (user requirement 2026-12-27) ---
+    # ---- dashboard column width: 4-col sections view gives 424px cards;
+    #      fixture is content-box: width:424 → card exactly 424px like the live
+    #      4-col sections column (user requirement 2026-12-27) ---
     page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": CONFIG})
     page.wait_for_timeout(500)
     got424 = page.evaluate("""() => {
@@ -235,6 +239,85 @@ with sync_playwright() as pw:
     check("424px dashboard col: subgrid 2 columns", got424["n"] == 2, str(got424))
     check("424px: tiles ~half width", 185 <= got424["tile"] <= 200, str(got424["tile"]))
     page.locator("#fixture").screenshot(path=str(OUT / "light_dashboard_424.png"))
+
+    # ---- v0.1.4: compact height budget + blank-subtitle hiding -------------
+    # Two stacked cards must fit the viewport: 953px − 80px chrome = 873px;
+    # 2 cards + 8px HA gap → H0 + H1 ≤ 865. Mirrors the real Fengzeyuan
+    # deployment (424px column, compact, ph/ec/temp/health, NO subtitle):
+    #   FENG0 = 東1桶 — literal thresholds on ph/ec/temp + a forced falling EC
+    #           reading (the sticky ▼ arrow stretches valrow 23→30px);
+    #   FENG1 = no thresholds on ph/ec (only temp bound).
+    # v0.1.4 removed the 門檻 footnote, so thresholded and unthresholded tiles
+    # are the same height — arrows/alarm states drive height now.
+    FENG0 = {
+        "type": f"custom:{TAG}",
+        "tank": {"name": "東1桶", "level_sensor": "sensor.t1_level", "scale_max": 2,
+                 "refill_low": 0.4, "refill_high": 1.8},
+        "subcards": [
+            {"type": "metric", "metric": "ph", "sensor": "sensor.t1_ph", "low": 5, "high": 7},
+            {"type": "metric", "metric": "ec", "sensor": "sensor.t1_ec", "low": 0.8, "high": 2.2},
+            {"type": "metric", "metric": "temp", "sensor": "sensor.t1_temp", "low": 18, "high": 25},
+            {"type": "health"},
+        ],
+        "display": {"mode": "compact"},
+    }
+    FENG1 = {
+        "type": f"custom:{TAG}",
+        "tank": {"level_sensor": "sensor.t1_level", "scale_max": 2,
+                 "refill_low": 0.4, "refill_high": 1.8},
+        "subcards": [
+            {"type": "metric", "metric": "ph", "sensor": "sensor.t1_ph"},
+            {"type": "metric", "metric": "ec", "sensor": "sensor.t1_ec"},
+            {"type": "metric", "metric": "temp", "sensor": "sensor.t1_temp", "low": 18, "high": 25},
+            {"type": "health"},
+        ],
+        "display": {"mode": "compact"},
+    }
+    MEASURE_JS = """() => {
+      const host = document.querySelector('__TAG__');
+      const r = host.shadowRoot;
+      return {
+        h: Math.round(host.getBoundingClientRect().height),
+        w: Math.round(host.getBoundingClientRect().width),
+        sub: !!r.querySelector('.head .sub'),
+        headH: Math.round(r.querySelector('.head').getBoundingClientRect().height),
+        headMb: getComputedStyle(r.querySelector('.head')).marginBottom,
+        heroH: Math.round(r.querySelector('.tank-hero').getBoundingClientRect().height),
+        wrapH: Math.round(r.querySelector('.vessel-wrap').getBoundingClientRect().height),
+        cols: getComputedStyle(r.querySelector('.subgrid')).gridTemplateColumns.split(' ').length,
+      };
+    }""".replace("__TAG__", TAG)
+    # subtitle rendering when SET still works (compact, 424px)
+    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": {**FENG1, "tank": {**FENG1["tank"], "subtitle": "葉萵苣"}}})
+    page.wait_for_timeout(500)
+    gotSub = page.evaluate("""() => {
+      const r = document.querySelector('__TAG__').shadowRoot;
+      return r.querySelector('.head .sub')?.textContent || null;
+    }""".replace("__TAG__", TAG))
+    check("compact: set subtitle still renders", gotSub == "葉萵苣", str(gotSub))
+    # worst case (東1桶: all literal thresholds + the live sticky ▼ arrow on
+    # EC — a falling value stretches that valrow 23→30px and the whole grid
+    # row with it; reproduce the real dashboard state, not a fresh render)
+    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": FENG0})
+    page.wait_for_timeout(400)
+    page.evaluate("(s) => push(s)", {"sensor.t1_ec": {"state": "0.51", "attributes": {"unit_of_measurement": "mS/cm"}}})
+    page.wait_for_timeout(600)
+    gotH0 = page.evaluate(MEASURE_JS)
+    check("FENG0: blank subtitle hides .sub", not gotH0["sub"], str(gotH0))
+    check("FENG0: head margin-bottom 3px", gotH0["headMb"] == "3px", gotH0["headMb"])
+    check("FENG0: vessel-wrap 96px", gotH0["wrapH"] == 96, str(gotH0["wrapH"]))
+    check("FENG0: subgrid still 2 columns", gotH0["cols"] == 2, str(gotH0["cols"]))
+    page.locator("#fixture").screenshot(path=str(OUT / "light_compact_424_v014.png"))
+    # second live card shape (ph/ec without thresholds)
+    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": FENG1})
+    page.wait_for_timeout(500)
+    gotH1 = page.evaluate(MEASURE_JS)
+    check("FENG1: blank subtitle hides .sub", not gotH1["sub"], str(gotH1))
+    check("FENG1: subgrid still 2 columns", gotH1["cols"] == 2, str(gotH1["cols"]))
+    combined = gotH0["h"] + gotH1["h"] + 8
+    check("two-card stack fits 873px viewport (H0+H1+8 ≤ 873)", combined <= 873,
+          f"H0={gotH0['h']} H1={gotH1['h']} combined={combined}")
+    print(f"       [info] v0.1.4 compact@424: H0(東1桶 worst)={gotH0['h']} head={gotH0['headH']} hero={gotH0['heroH']} | H1={gotH1['h']} head={gotH1['headH']} hero={gotH1['heroH']} | combined+gap={combined}/873")
 
     # ---- genuinely narrow: subgrid collapses to 1 column ---------------------
     page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 320, "cfg": CONFIG})

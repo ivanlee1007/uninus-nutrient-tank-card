@@ -171,6 +171,20 @@ test("normalizeConfig tolerates a missing tank/subcards (minimal card)", () => {
   assert.equal(config.display.mode, "standard");
 });
 
+test("subtitle: blank/omitted/whitespace → hidden, never an error (v0.1.4)", () => {
+  const base = { type: "custom:uninus-nutrient-tank-card", tank: { name: "T", level_sensor: "sensor.l", scale_max: 2 } };
+  for (const sub of [undefined, "", "   ", "\t\n"]) {
+    const cfg = { ...base, tank: { ...base.tank, ...(sub === undefined ? {} : { subtitle: sub }) } };
+    const { ok, errors, config } = normalizeConfig(cfg);
+    assert.ok(ok, `subtitle ${JSON.stringify(sub)} should be ok: ${JSON.stringify(errors)}`);
+    assert.equal(config.tank.subtitle, undefined, `subtitle ${JSON.stringify(sub)} should be dropped`);
+  }
+  const withSub = normalizeConfig({ ...base, tank: { ...base.tank, subtitle: " 葉萵苣 " } });
+  assert.equal(withSub.config.tank.subtitle, "葉萵苣");
+  const bad = normalizeConfig({ ...base, tank: { ...base.tank, subtitle: 42 } });
+  assert.ok(!bad.ok && bad.errors["tank.subtitle"], "non-string subtitle should error");
+});
+
 test("normalizeConfig rejects bad entity ids and numbers", () => {
   const { ok, errors } = normalizeConfig({
     tank: { name: "T", level_sensor: "not-an-entity", scale_max: -1 },

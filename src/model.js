@@ -119,7 +119,12 @@ export function normalizeConfig(raw) {
   if (tankSrc.name !== undefined && !name) errors["tank.name"] = "名稱需為 1–64 字元文字";
   if (name) tank.name = name;
   const subtitle = cleanText(tankSrc.subtitle, 64);
-  if (tankSrc.subtitle !== undefined && tankSrc.subtitle !== "" && !subtitle) {
+  // v0.1.4: blank (omitted / empty / whitespace-only) is the valid
+  // "hide the subtitle" state — only real content that fails to clean errors.
+  const subtitleBlank =
+    tankSrc.subtitle === undefined ||
+    (typeof tankSrc.subtitle === "string" && tankSrc.subtitle.trim() === "");
+  if (!subtitleBlank && !subtitle) {
     errors["tank.subtitle"] = "副標題需為 1–64 字元文字";
   }
   if (subtitle) tank.subtitle = subtitle;

@@ -33,7 +33,7 @@ const TYPE_LABEL = {
 
 const TANK_FIELDS = [
   { key: "name", label: "名稱", kind: "text" },
-  { key: "subtitle", label: "副標題（作物等）", kind: "text" },
+  { key: "subtitle", label: "副標題（作物等）", kind: "text", placeholder: "留白＝不顯示副標" },
   { key: "level_sensor", label: "液位感測器", kind: "entity", domains: ["sensor"], placeholder: "sensor.…（m／cm／mm）" },
   { key: "scale_max", label: "量程上限（m）", kind: "number" },
   { key: "refill_low", label: "補水帶下限（m）", kind: "number" },

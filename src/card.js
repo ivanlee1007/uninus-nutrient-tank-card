@@ -228,7 +228,6 @@ button{font:inherit;cursor:pointer}
 @keyframes rbar-flash-dec{0%{opacity:0;transform:scaleX(1)}
   55%{opacity:.45;transform:scaleX(calc((1 + var(--to,.3)) / 2))}
   100%{opacity:0;transform:scaleX(var(--to,.3))}}
-.rbar-src{font-size:9px;color:var(--muted);margin-top:2px;text-align:right}
 
 /* ===== switch sub-card (manual toggle — the ONLY write path) ===== */
 .rt-row{align-items:center;gap:12px}
@@ -378,16 +377,25 @@ button{font:inherit;cursor:pointer}
 .vessel-wrap{position:relative;width:116px;height:152px;flex:none;margin:0 2px 0 0}
 .vessel-wrap .vessel{transform:scale(1.6);transform-origin:0 -18px}
 
-/* ===== compact mode (v1: denser metrics + smaller vessel) ===== */
-.shell[data-display-mode="compact"]{padding:9px 11px 10px}
+/* ===== compact mode (v0.1.4: height tightening — vessel 96px, head/gaps trimmed) ===== */
+.shell[data-display-mode="compact"]{padding:5px 11px 6px}
+.shell[data-display-mode="compact"] .head{margin-bottom:3px}
 .shell[data-display-mode="compact"] .th-valrow .value{font-size:30px}
 .shell[data-display-mode="compact"] .mp-val{font-size:23px}
 .shell[data-display-mode="compact"] .rt-state{font-size:23px}
 .shell[data-display-mode="compact"] .mpanel{padding:8px 10px 9px;gap:5px}
-.shell[data-display-mode="compact"] .subgrid{gap:7px}
-.shell[data-display-mode="compact"] .layout{gap:7px}
-.shell[data-display-mode="compact"] .vessel-wrap{width:90px;height:118px}
-.shell[data-display-mode="compact"] .vessel-wrap .vessel{transform:scale(1.25);transform-origin:0 -14px}
+.shell[data-display-mode="compact"] .subgrid{gap:4px}
+.shell[data-display-mode="compact"] .layout{gap:4px}
+/* v0.1.4 two-card budget: trim hero padding + head icon so a compact card
+   with 4 subcards lands ≤ ~430px (2 cards + 8px HA gap ≤ 873px viewport). */
+.shell[data-display-mode="compact"] .tank-hero{padding:6px 12px 7px}
+.shell[data-display-mode="compact"] .th-head{margin-bottom:0}
+.shell[data-display-mode="compact"] .dropicon{width:26px;height:26px}
+.shell[data-display-mode="compact"] .dropicon svg{width:13px;height:16px}
+/* Vessel at natural scale: visual box = rim top(-6.5) → base(88) = 94.5px.
+   Wrapper 96px hugs it; margin-top 7px lands the rim at +0.5px inside. */
+.shell[data-display-mode="compact"] .vessel-wrap{width:74px;height:96px}
+.shell[data-display-mode="compact"] .vessel-wrap .vessel{transform:none;margin-top:7px}
 
 /* ===== notice ===== */
 .notice{padding:26px 16px;text-align:center;color:var(--muted);font-size:13px}
@@ -503,9 +511,9 @@ export class NutrientTankCard extends HTMLElement {
     return (t && t.name) || "養液桶";
   }
 
-  _subtitle() {
-    const t = this._config && this._config.tank;
-    return (t && t.subtitle) || "水耕養液監測";
+  _subtitle(tank) {
+    // v0.1.4: no default text — a blank/omitted subtitle renders nothing.
+    return (tank && tank.subtitle) || "";
   }
 
   // ---- full render ---------------------------------------------------------
@@ -550,6 +558,7 @@ export class NutrientTankCard extends HTMLElement {
     }
     const factsHtml = factItems.length ? `<div class="th-facts">${factItems.join("")}</div>` : "";
     const showRel = Boolean(tank.level_sensor) && hasBand;
+    const subTitle = this._subtitle(tank);
 
     const subHtml = subcards.map((sc, i) => this._subcardHtml(sc, i, ev)).join("");
     const subgridHtml = subcards.length ? `<div class="subgrid">${subHtml}</div>` : "";
@@ -561,7 +570,7 @@ export class NutrientTankCard extends HTMLElement {
           <span class="dropicon" aria-hidden="true">${DROP_SVG}</span>
           <div class="identity">
             <h2>${esc(this._title())}</h2>
-            <div class="sub">${esc(this._subtitle())}</div>
+            ${subTitle ? `<div class="sub">${esc(subTitle)}</div>` : ""}
           </div>
           <div class="anom-area" role="status" aria-live="polite" data-slot="anom">${pillsHtml}</div>
         </header>
@@ -640,9 +649,6 @@ export class NutrientTankCard extends HTMLElement {
       : "left:0;width:0";
     const endLo = mev.low != null ? esc(fmt(mev.low, sc.metric === "temp" ? 0 : 1)) : "–";
     const endHi = mev.high != null ? esc(fmt(mev.high, sc.metric === "temp" ? 0 : 1)) : "–";
-    const srcNote = mev.low != null || mev.high != null
-      ? (mev.lowSrc === "entity" || mev.highSrc === "entity" ? "門檻：實體" : "門檻：字面")
-      : "";
     return `
       <div class="mpanel${mev.state === "unbound" ? " unbound" : ""}${mev.alarm ? " alarm" : ""}" data-m="${esc(sc.metric)}" data-sc="${i}" title="${esc(name)}">
         <div class="mp-top">
@@ -662,7 +668,6 @@ export class NutrientTankCard extends HTMLElement {
             <span class="rbar-flash" aria-hidden="true"></span>
           </div>
           <div class="rbar-ends"><span>${endLo}</span><span></span><span>${endHi}</span></div>
-          ${srcNote ? `<div class="rbar-src">${esc(srcNote)}</div>` : ""}
         </div>
       </div>`;
   }
