@@ -249,6 +249,113 @@ with sync_playwright() as pw:
     check("valid parts still render", got4["hero"] and got4["switches"] == 1, str(got4))
     page.locator("#fixture").screenshot(path=str(OUT / "light_badconfig_760.png"))
 
+    # ---- M2: EDITOR (native Lovelace path, no backend) ------------------------
+    page.evaluate("""() => {
+      window.editorEvents = [];
+      document.body.innerHTML = '<div id="edfixture" style="width:640px;padding:10px;background:#F4F6FA"></div>';
+      const ed = document.createElement('__EDTAG__');
+      ed.addEventListener('config-changed', (e) => window.editorEvents.push(e.detail.config));
+      ed.setConfig(JSON.parse(JSON.stringify(CFG)));
+      ed.hass = window.hass;
+      document.querySelector('#edfixture').append(ed);
+      window.ed = ed;
+    }""".replace("__EDTAG__", TAG + "-editor").replace("CFG", __import__("json").dumps(CONFIG)), None)
+    page.wait_for_timeout(300)
+
+    got5 = page.evaluate("""() => {
+      const r = window.ed.shadowRoot;
+      return {
+        sections: r.querySelectorAll('.esec').length,
+        tankFields: r.querySelectorAll('[data-tf]').length,
+        subcards: r.querySelectorAll('[data-sc-block]').length,
+        addButtons: r.querySelectorAll('[data-add]').length,
+        banner: !!r.querySelector('.ebanner'),
+      };
+    }""")
+    check("editor renders sections", got5["sections"] == 3, str(got5["sections"]))
+    check("editor tank fields (8)", got5["tankFields"] == 8, str(got5["tankFields"]))
+    check("editor subcard blocks (7)", got5["subcards"] == 7, str(got5["subcards"]))
+    check("editor add buttons (4)", got5["addButtons"] == 4, str(got5["addButtons"]))
+    check("editor clean config: no banner", not got5["banner"])
+    page.locator("#edfixture").screenshot(path=str(OUT / "editor_light_640.png"))
+
+    # value edit -> config-changed with the new value (no re-render, focus-safe)
+    page.evaluate("""() => {
+      const inp = window.ed.shadowRoot.querySelector('[data-tf="name"]');
+      inp.value = '新名稱桶';
+      inp.dispatchEvent(new Event('change', {bubbles: true}));
+    }""")
+    ev_name = page.evaluate("() => window.editorEvents.length ? window.editorEvents[window.editorEvents.length-1].tank.name : null")
+    check("editor name edit dispatches", ev_name == "新名稱桶", str(ev_name))
+
+    # add a metric subcard -> one more block + event
+    page.click("#edfixture [data-add='metric']")
+    page.wait_for_timeout(200)
+    got6 = page.evaluate("""() => ({
+      blocks: window.ed.shadowRoot.querySelectorAll('[data-sc-block]').length,
+      lastType: window.editorEvents[window.editorEvents.length-1].subcards.slice(-1)[0].type,
+    })""")
+    check("editor add subcard re-renders", got6["blocks"] == 8, str(got6["blocks"]))
+    check("editor add dispatches metric", got6["lastType"] == "metric", str(got6["lastType"]))
+
+    # move the new last card up -> order swaps in the dispatched config
+    page.click("#edfixture [data-sc-block='7'] [data-sc-act='up']")
+    page.wait_for_timeout(200)
+    moved = page.evaluate("""() => {
+      const sc = window.editorEvents[window.editorEvents.length-1].subcards;
+      return sc[6].type + '|' + sc[7].type;
+    }""")
+    check("editor move-up swaps order", moved == "metric|health" or moved.startswith("metric|"), moved)
+
+    # delete it again -> back to 7
+    page.click("#edfixture [data-sc-block='6'] [data-sc-act='del']")
+    page.wait_for_timeout(200)
+    got7 = page.evaluate("""() => ({
+      blocks: window.ed.shadowRoot.querySelectorAll('[data-sc-block]').length,
+      count: window.editorEvents[window.editorEvents.length-1].subcards.length,
+    })""")
+    check("editor delete subcard", got7["blocks"] == 7 and got7["count"] == 7, str(got7))
+
+    # echo guard: setConfig with OUR OWN dispatched config must not re-render
+    echo = page.evaluate("""() => {
+      const before = window.ed.shadowRoot.querySelector('[data-sc-block]');
+      const last = window.editorEvents[window.editorEvents.length-1];
+      window.ed.setConfig(JSON.parse(JSON.stringify(last)));
+      const after = window.ed.shadowRoot.querySelector('[data-sc-block]');
+      return before === after; // same node => no re-render happened
+    }""")
+    check("editor echo guard (no re-render on own dispatch)", echo)
+
+    # external setConfig (different JSON) DOES re-render and reflects the value
+    page.evaluate("""(cfg) => { window.ed.setConfig(cfg); }""",
+                  {**CONFIG, "tank": {**CONFIG["tank"], "name": "外部修改桶"}})
+    page.wait_for_timeout(200)
+    ext = page.evaluate("""() => window.ed.shadowRoot.querySelector('[data-tf="name"]').value""")
+    check("editor external setConfig re-renders", ext == "外部修改桶", str(ext))
+
+    # validation banner for a bad config
+    page.evaluate("""(cfg) => { window.ed.setConfig(cfg); }""",
+                  {**CONFIG, "tank": {**CONFIG["tank"], "level_sensor": "BAD"}})
+    page.wait_for_timeout(200)
+    got8 = page.evaluate("""() => {
+      const b = window.ed.shadowRoot.querySelector('.ebanner');
+      return {present: !!b, text: b ? b.textContent : ''};
+    }""")
+    check("editor validation banner", got8["present"] and "level_sensor" in got8["text"], got8["text"][:120])
+    page.locator("#edfixture").screenshot(path=str(OUT / "editor_banner_640.png"))
+
+    # editor never touches WebSocket
+    ws2 = page.evaluate("() => window.wsCalls.length")
+    check("editor zero WS calls", ws2 == 0, str(ws2))
+
+    # getConfigElement native path: card static returns the editor element
+    gce = page.evaluate("""() => {
+      const cls = customElements.get('__TAG__');
+      const el = cls.getConfigElement();
+      return el ? el.tagName.toLowerCase() : null;
+    }""".replace("__TAG__", TAG))
+    check("getConfigElement returns editor tag", gce == TAG + "-editor", str(gce))
+
     chromium.close()
 
 print()
