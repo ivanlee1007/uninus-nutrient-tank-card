@@ -125,9 +125,9 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 | **M0** | repo 骨架（esbuild/node --test/hacs/CI）、定位文件（本檔） | ✅ 完成（commit de2606f）：語法檢查、單元測試、建置全綠 |
 | **M1** | 顯示核心移植：`model.js` 純邏輯（解析／評估／健康／引擎指紋）＋卡片渲染（玻璃缸＋metric 磚＋動畫）＋新版面（主卡全幅／子卡半幅） | ✅ 完成：41 項單元測試全綠；display harness 31/31（淺色 standard／深色 compact／窄屏單欄／告警狀態／壞設定降級／開關點擊＝唯一寫入路徑＋零 WS）；雙主題截圖視覺驗證通過 |
 | **M2** | 子卡系統：編輯器（entity picker、子卡增刪排序、範圍綁定）＋switch/health/engine 子卡渲染 | 編輯器原生路徑（getConfigElement＋config-changed）；無 WS 呼叫測試；子卡增減即時反映 |
-| **M3** | 引擎協作層：指紋比對＋engine 子卡＋誠實標註＋降級路徑 | 引擎感測器 fixture 測試（比對、無引擎 fallback、epoch 格式化）；.223 iframe 隔離實機驗證 |
+| **M3** | 引擎協作層：指紋比對＋engine 子卡＋誠實標註＋降級路徑 | 引擎感測器 fixture 測試（比對、無引擎 fallback、epoch 格式化）；測試實例 iframe 隔離實機驗證 |
 | **M4** | （自本案移除）控制遷移包——補水/告警控制已由 water-control／引擎處理；水質告警觸發若需要，是獨立後端工作線 | — |
-| **M5** | 發布：v0.1.0 release、HACS、README（繁中）、遷移指南（舊卡→新卡 YAML 對照）、.223 部署驗證 | `gh release view`＋served bytes 驗證；雙主題截圖；繁中掃描閘 |
+| **M5** | 發布：v0.1.0 release、HACS、README（繁中）、遷移指南（舊卡→新卡 YAML 對照）、測試實例部署驗證 | `gh release view`＋served bytes 驗證；雙主題截圖；繁中掃描閘 |
 
 ## 8. 測試策略
 
