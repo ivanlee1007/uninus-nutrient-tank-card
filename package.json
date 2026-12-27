@@ -1,0 +1,25 @@
+{
+  "name": "uninus-nutrient-tank-card",
+  "version": "0.1.0",
+  "description": "Home Assistant Lovelace card - UNiNUS nutrient tank DISPLAY ONLY: level animation, water-quality metrics, manual switch toggles, tank health, rule-engine status. No control logic (water-control / rule-engine own decisions).",
+  "type": "module",
+  "main": "uninus-nutrient-tank-card.js",
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "check": "npm test && npm run build && node --check uninus-nutrient-tank-card.js",
+    "ci": "npm run check && git diff --check"
+  },
+  "keywords": [
+    "home-assistant",
+    "lovelace",
+    "hacs",
+    "nutrient-tank",
+    "hydroponics",
+    "custom-card"
+  ],
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "esbuild": "^0.25.6"
+  }
+}
