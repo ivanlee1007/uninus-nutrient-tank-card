@@ -61,7 +61,7 @@ STATES.update({
     "sensor.bu_shui_qun_zu": {
         "state": "1/2",
         "attributes": {
-            "group_id": "a216e0e48840", "name": "補水", "enabled_count": 2, "matched": 1,
+            "group_id": "grp_demo_refill", "name": "補水", "enabled_count": 2, "matched": 1,
             "rules": [{"id": "t1_refill_on", "name": "1-1桶補水—達下限開啟", "matched": False}],
             "auto_master": False, "locked": True, "actuation_enabled": True, "semantics": "first-match",
         },
@@ -69,7 +69,7 @@ STATES.update({
     "sensor.1_1_tong_bu_shui_da_xia_xian_kai_qi": {
         "state": "no_match",
         "attributes": {
-            "rule_id": "t1_refill_on", "group_id": "a216e0e48840", "group": "補水",
+            "rule_id": "t1_refill_on", "group_id": "grp_demo_refill", "group": "補水",
             "matched": False,
             "conditions": [{"kind": "compare", "entity": "sensor.t1_level", "op": "le",
                             "resolved": 0.4, "current": 1.15, "matched": False}],
@@ -81,14 +81,14 @@ STATES.update({
     "sensor.gao_jing_liang_wei": {
         "state": "on",
         "attributes": {
-            "target": "switch.alarm_zone1", "group_id": "water_alarm_12", "group": "補水-共用告警",
+            "target": "switch.alarm_zone1", "group_id": "grp_demo_alarm", "group": "補水-共用告警",
             "members": ["switch.alarm_zone1"], "armed": True, "gated": False,
             "actuation_enabled": True,
         },
     },
     "binary_sensor.bu_shui_gu_zhang": {
         "state": "off",
-        "attributes": {"group_id": "a216e0e48840", "faults": []},
+        "attributes": {"group_id": "grp_demo_refill", "faults": []},
     },
 })
 

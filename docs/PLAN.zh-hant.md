@@ -64,7 +64,7 @@ subcards:                      # 子卡清單（選填，用戶自創不定數�
   - type: health               # 桶健康狀態卡（自我計算，純顯示）
   - type: engine               # 規則引擎狀態卡（唯讀指紋比對）
     entry: 01MAF7BM...         # 選填；省略時全 instance 指紋比對
-    group: water_alarm_12      # 選填；聚焦某群組
+    group: grp_alarm_zone1    # 選填；聚焦某群組（引擎群組 id）
 display:
   mode: standard               # standard | compact（v1 兩種；tide/echo 之後再評）
 ```
@@ -135,7 +135,7 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 - **語法閘**：`node --check` 每個 `src/*.js` 與 bundle（template-literal 內嚴禁 backtick——舊卡血淚教訓）。
 - **顯示測試**：file:// harness（真實 custom element＋stubbed `hass.states`，含引擎感測器 fixture）→ 雙主題截圖＋視覺分析（DOM 檢查通過≠UI 成功——家族標準需求）。
 - **幾何回歸**：移植舊卡高度比較測試概念（container query 斷點、子卡網格）。
-- **實機**：.223（192.168.1.223:8123，OAuth、iframe 隔離 harness）；正式站唯讀、嚴禁部署。
+- **實機**：測試實例（OAuth、iframe 隔離 harness）；正式實例唯讀、嚴禁部署。
 - **線路靜默測試**：assert 卡片除 switch toggle 外不發任何服務呼叫／WS。
 
 ## 9. 家族慣例（沿用）
