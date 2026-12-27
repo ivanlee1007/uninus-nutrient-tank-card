@@ -1,6 +1,6 @@
 # UNiNUS Nutrient Tank Card — 開發計畫
 
-> 版本：v0.1.0-scaffold（M0 ✅・M1 ✅・M2 ✅・M3 ✅・M5 進行中）｜日期：2026-12-27｜狀態：進行中
+> 版本：v0.1.0（M0–M3、M5 ✅・M4 已自本案移除）｜日期：2026-12-27｜狀態：v0.1.0 已發布
 > 來源：自 [uninus-nutrient-tank](https://github.com/ivanlee1007/uninus-nutrient-tank) 抽離前台 Lovelace 卡片；
 > 後端控制邏輯交由 [uninus-greenhouse-rule-engine](https://github.com/ivanlee1007/uninus-greenhouse-rule-engine) 與
 > [uninus-water-control](https://github.com/ivanlee1007/uninus-water-control) 處理。
@@ -127,7 +127,7 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 | **M2** | 子卡系統：編輯器（entity picker、子卡增刪排序、範圍綁定）＋switch/health/engine 子卡渲染 | ✅ 完成（commit 40a612d）：原生路徑（getConfigElement＋config-changed）、無 WS 呼叫、子卡增刪排序即時反映、echo guard、驗證橫幅；harness 46 項＋視覺驗證零缺陷 |
 | **M3** | 引擎協作層：指紋比對＋engine 子卡＋誠實標註＋降級路徑 | ✅ 完成（commit 760795e＋實機驗證）：fixture 測試（比對、無引擎 fallback、epoch 格式化）全綠；.223 iframe 隔離實機驗證通過——真實引擎感測器指紋比對命中（群組/規則/需求三類列、D5 pill、誠實標註）、零服務呼叫、驗證橫幅實機攔下非法綁定、iframe 移除零殘留 |
 | **M4** | （自本案移除）控制遷移包——補水/告警控制已由 water-control／引擎處理；水質告警觸發若需要，是獨立後端工作線 | — |
-| **M5** | 發布：v0.1.0 release、HACS、README（繁中）、遷移指南（舊卡→新卡 YAML 對照）、測試實例部署驗證 | `gh release view`＋served bytes 驗證；雙主題截圖；繁中掃描閘 |
+| **M5** | 發布：v0.1.0 release、HACS、README（繁中）、遷移指南（舊卡→新卡 YAML 對照）、測試實例部署驗證 | ✅ 完成（tag v0.1.0 @ 7937b95）：`gh release view` 確認繁中 notes；served bytes SHA-256＝本機建置（806a4f5b…）；雙主題截圖視覺驗證；繁中掃描閘 CLEAN；HACS validation（topics＋images）CI 綠 |
 
 ## 8. 測試策略
 
