@@ -6,7 +6,10 @@ Home Assistant Lovelace card — nutrient tank **display only**: liquid-level an
 
 ## Status
 
-M0 scaffold. M1 (display-core port + sub-card grid + editor) pending.
+M0 scaffold ✅ · M1 display core ✅ (model.js + card rendering + harness, 41 unit tests / 31 display checks green).
+M2 (visual editor + sub-card management) next — see [docs/PLAN.zh-hant.md](docs/PLAN.zh-hant.md).
+
+Until M2 the card is configured through Lovelace YAML (schema in the plan, §3).
 
 ## Install
 

@@ -1,6 +1,6 @@
 # UNiNUS Nutrient Tank Card — 開發計畫
 
-> 版本：v0.1.0-scaffold（M0）｜日期：2026-12-27｜狀態：進行中
+> 版本：v0.1.0-scaffold（M0 ✅・M1 ✅・M2 起待開發）｜日期：2026-12-27｜狀態：進行中
 > 來源：自 [uninus-nutrient-tank](https://github.com/ivanlee1007/uninus-nutrient-tank) 抽離前台 Lovelace 卡片；
 > 後端控制邏輯交由 [uninus-greenhouse-rule-engine](https://github.com/ivanlee1007/uninus-greenhouse-rule-engine) 與
 > [uninus-water-control](https://github.com/ivanlee1007/uninus-water-control) 處理。
@@ -30,7 +30,7 @@
 - 舊卡（`uninus-nutrient-tank/dashboard.js`，v0.6.3）＝整合＋卡片單 repo；設定存 `entry.data`、經 WS CAS 儲存。
 - 新卡＝**純前端 repo**（與 `uninus-greenhouse-rule-engine-card` 同形：esbuild 打包、`node --test`、hacs.json）。
 - 協作模式比照 **rollup-causal-card ↔ rule-engine**：顯示卡唯讀、指紋比對引擎感測器、引擎缺席時優雅降級。
-- 舊整合**保留并行**（其六個 binary sensor 與 alarm/recovery 事件仍被既有 automation 消費）；退役是獨立的遷移里程碑，與本卡無關。
+- 舊整合**保留並行**（其六個 binary sensor 與 alarm/recovery 事件仍被既有 automation 消費）；退役是獨立的遷移里程碑，與本卡無關。
 
 ## 3. 設定表（YAML schema）
 
@@ -91,7 +91,7 @@ display:
 - **零自動邏輯**：卡片不比較任何門檻、不定時切換、不響應其他實體狀態。
 
 ### 4.3 health（桶健康狀態卡）— 無綁定，自我計算
-- 輸入：各綁定感測器可用性＋警戒狀態、液位讀值、開關活動、資料新鲜度。
+- 輸入：各綁定感測器可用性＋警戒狀態、液位讀值、開關活動、資料新鮮度。
 - 輸出：健康等級 pill（良好／注意／警告／無讀值）＋逐項原因清單（哪項感測器 unavailable、哪個指標越帶、多久無更新）。
 - 純顯示；分數公式在 `model.js`（可測試），文件化供用戶理解。
 
@@ -123,7 +123,7 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 | # | 內容 | 驗收 |
 |---|---|---|
 | **M0** | repo 骨架（esbuild/node --test/hacs/CI）、定位文件（本檔） | ✅ 完成（commit de2606f）：語法檢查、單元測試、建置全綠 |
-| **M1** | 顯示核心移植：`model.js` 純邏輯（解析／評估／健康／引擎指紋）＋卡片渲染（玻璃缸＋metric 磚＋動畫）＋新版面（主卡全幅／子卡半幅） | `node --test` 全綠；file:// harness 雙主題截圖視覺驗證；`node --check` bundle |
+| **M1** | 顯示核心移植：`model.js` 純邏輯（解析／評估／健康／引擎指紋）＋卡片渲染（玻璃缸＋metric 磚＋動畫）＋新版面（主卡全幅／子卡半幅） | ✅ 完成：41 項單元測試全綠；display harness 31/31（淺色 standard／深色 compact／窄屏單欄／告警狀態／壞設定降級／開關點擊＝唯一寫入路徑＋零 WS）；雙主題截圖視覺驗證通過 |
 | **M2** | 子卡系統：編輯器（entity picker、子卡增刪排序、範圍綁定）＋switch/health/engine 子卡渲染 | 編輯器原生路徑（getConfigElement＋config-changed）；無 WS 呼叫測試；子卡增減即時反映 |
 | **M3** | 引擎協作層：指紋比對＋engine 子卡＋誠實標註＋降級路徑 | 引擎感測器 fixture 測試（比對、無引擎 fallback、epoch 格式化）；.223 iframe 隔離實機驗證 |
 | **M4** | （自本案移除）控制遷移包——補水/告警控制已由 water-control／引擎處理；水質告警觸發若需要，是獨立後端工作線 | — |
@@ -134,14 +134,14 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 - **純邏輯**（`model.js`，無 HA import）：`node --test tests/`——解析（m/cm/mm、garbage→null）、評估（bands、relation、無讀值）、健康公式、引擎指紋比對、設定驗證。
 - **語法閘**：`node --check` 每個 `src/*.js` 與 bundle（template-literal 內嚴禁 backtick——舊卡血淚教訓）。
 - **顯示測試**：file:// harness（真實 custom element＋stubbed `hass.states`，含引擎感測器 fixture）→ 雙主題截圖＋視覺分析（DOM 檢查通過≠UI 成功——家族標準需求）。
-- **幾何回归**：移植舊卡高度比較測試概念（container query 斷點、子卡網格）。
+- **幾何回歸**：移植舊卡高度比較測試概念（container query 斷點、子卡網格）。
 - **實機**：.223（192.168.1.223:8123，OAuth、iframe 隔離 harness）；正式站唯讀、嚴禁部署。
 - **線路靜默測試**：assert 卡片除 switch toggle 外不發任何服務呼叫／WS。
 
 ## 9. 家族慣例（沿用）
 
 - commit 英文；release notes 繁中（OpenCC s2tw 掃描閘）；version 只在 package.json；git tag `vX.Y.Z`。
-- `customCards` 注册 type **不加前綴**（picker 自己加 `custom:`）。
+- `customCards` 註冊 type **不加前綴**（picker 自己加 `custom:`）。
 - 公開 repo 無正式站 IP／token／實體名（文件以「測試實例」「正式實例」代稱）。
 - 卡片無 Lit 依賴：vanilla HTMLElement＋shadow DOM＋targeted update（保留 CSS 動畫）。
 - 所有動態值經 `esc()` 插入。
@@ -153,7 +153,7 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 | 2026-12-27 | 定位：純顯示卡，零控制邏輯（控制歸 water-control／規則引擎）。 |
 | 2026-12-27 | 開關子卡：保留——綁定已設定好的 `switch.*` 實體、點擊直接切換（手動入口，非控制邏輯）。共用告警開關＝多卡綁同一實體。 |
 | 2026-12-27 | 設定存 Lovelace card config（無後端、無 WS）；範圍＝門檻實體優先＋字面備援。 |
-| 2026-12-27 | 舊整合保留并行；退役為獨立遷移里程碑。 |
+| 2026-12-27 | 舊整合保留並行；退役為獨立遷移里程碑。 |
 | 2026-12-27 | repo/tag：`uninus-nutrient-tank-card`；v1 顯示模式 standard＋compact。 |
 
 ## 11. 未決事項
