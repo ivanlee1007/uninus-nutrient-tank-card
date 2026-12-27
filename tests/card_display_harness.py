@@ -203,6 +203,50 @@ with sync_playwright() as pw:
     ws_silent = page.evaluate("() => window.wsCalls.length")
     check("zero WS calls (line silence)", ws_silent == 0, str(ws_silent))
 
+    # ---- v0.1.7: value-row click → hass-more-info (navigation, not a write) ----
+    page.evaluate("""() => {
+      window.miEvents = [];
+      document.addEventListener('hass-more-info', (e) => window.miEvents.push(e.detail && e.detail.entityId));
+    }""")
+    gotMI = page.evaluate("""() => {
+      const r = document.querySelector('__TAG__').shadowRoot;
+      const hero = r.querySelector('.th-valrow[data-mi]');
+      const ph = r.querySelector('.mpanel[data-m="ph"] .mp-valrow[data-mi]');
+      const sw = r.querySelector('.mpanel[data-m="switch"] .mp-valrow');
+      return {
+        heroMi: hero ? hero.dataset.mi : null,
+        phMi: ph ? ph.dataset.mi : null,
+        swHasMi: sw ? sw.hasAttribute('data-mi') : null,
+        cursor: hero ? getComputedStyle(hero).cursor : null,
+      };
+    }""".replace("__TAG__", TAG))
+    check("v0.1.7: hero valrow carries data-mi=level_sensor", gotMI["heroMi"] == "sensor.t1_level", str(gotMI))
+    check("v0.1.7: ph valrow carries data-mi=sensor", gotMI["phMi"] == "sensor.t1_ph", str(gotMI))
+    check("v0.1.7: switch valrow has NO data-mi (toggle path only)", gotMI["swHasMi"] is False, str(gotMI))
+    check("v0.1.7: pointer cursor on value rows", gotMI["cursor"] == "pointer", str(gotMI))
+    calls_before = page.evaluate("() => (window.calls||[]).length")
+    page.click(f"{TAG} .th-valrow[data-mi]")
+    page.click(f"{TAG} .mpanel[data-m='ph'] .mp-valrow[data-mi]")
+    page.wait_for_timeout(200)
+    mi = page.evaluate("() => window.miEvents")
+    calls_after = page.evaluate("() => (window.calls||[]).length")
+    check("v0.1.7: click fires hass-more-info with the bound entity ids",
+          mi == ["sensor.t1_level", "sensor.t1_ph"], str(mi))
+    check("v0.1.7: more-info click makes ZERO service calls", calls_after == calls_before,
+          str(calls_after - calls_before))
+    gate = page.evaluate("""() => {
+      const c = document.querySelector('__TAG__');
+      const row = c.shadowRoot.querySelector('.th-valrow[data-mi]');
+      const saved = c._hass;
+      c._hass = { states: {} };
+      window.miEvents = [];
+      row.dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true}));
+      const without = window.miEvents.length;
+      c._hass = saved;
+      return without;
+    }""".replace("__TAG__", TAG))
+    check("v0.1.7: missing entity → no more-info event (gate)", gate == 0, str(gate))
+
     # ---- dark / compact ------------------------------------------------------
     # Restore the level first: the alarm section pushed 0.20 m (11% red sliver);
     # the dark screenshot must show the NORMAL teal water column to be meaningful.

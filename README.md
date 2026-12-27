@@ -12,6 +12,7 @@ Home Assistant Lovelace 卡片——養液桶**純顯示**：液位動畫、水�
 > 永遠不是「何時按」的決策者。無後端、無 WebSocket、零執行時依賴（esbuild 打包）。
 
 - 元素：`uninus-nutrient-tank-card`（picker 型別：`custom:uninus-nutrient-tank-card`）
+- 點擊互動：液位／水質**數值區**點擊＝開啟該感測器的 HA 歷史圖表（more-info 對話框，v0.1.7起）——純導覽、零寫入；開關子卡點擊切換仍是本卡唯一寫入路徑
 - 純卡片、無配套整合；所有設定存在 Lovelace YAML
 - 血緣：自 [uninus-nutrient-tank](https://github.com/ivanlee1007/uninus-nutrient-tank)
   抽離卡片層（舊整合 repo 不動、純新增）；動畫堆疊與視覺語言 1:1 承接

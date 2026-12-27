@@ -149,6 +149,11 @@ button{font:inherit;cursor:pointer}
 .th-valrow{display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}
 .th-valrow .value{font-size:38px;font-weight:800;letter-spacing:-.045em;line-height:1.05}
 .th-valrow small{font-size:13px;font-weight:700;color:var(--muted)}
+/* v0.1.7: value rows are more-info targets — click opens the bound sensor's
+   HA history dialog. Cursor + hover dotted underline are the only
+   affordances; geometry untouched so every height anchor still holds. */
+[data-mi]{cursor:pointer}
+[data-mi]:hover .value,[data-mi]:hover .mp-val{text-decoration:underline dotted;text-underline-offset:4px}
 .relation{display:block;font-size:12px;font-weight:600;color:var(--neutral);margin-top:5px}
 .relation[data-tone="alarm"]{color:var(--high);font-weight:800}
 .relation[data-tone="limit"]{color:var(--low)}
@@ -593,7 +598,7 @@ export class NutrientTankCard extends HTMLElement {
                 </span>
               </div>
               <div class="th-read">
-                <div class="th-valrow"><span class="valdir${this._lastDir.level ? ` show-${this._lastDir.level}` : ""}" data-vk="level" aria-hidden="true"><i class="up">▲</i><i class="down">▼</i></span><span class="value" data-val="level">${level === null ? "—" : esc(fmt(level, DP.level))}</span><small> m</small></div>
+                <div class="th-valrow"${tank.level_sensor ? ` data-mi="${esc(tank.level_sensor)}" title="點擊查看歷史圖表"` : ""}><span class="valdir${this._lastDir.level ? ` show-${this._lastDir.level}` : ""}" data-vk="level" aria-hidden="true"><i class="up">▲</i><i class="down">▼</i></span><span class="value" data-val="level">${level === null ? "—" : esc(fmt(level, DP.level))}</span><small> m</small></div>
                 ${showRel ? `<span class="relation" data-slot="relation" data-tone="${esc(rel.tone)}">${esc(rel.text)}</span>` : ""}
               </div>
               ${factsHtml}
@@ -652,7 +657,7 @@ export class NutrientTankCard extends HTMLElement {
           <span class="mp-name">${esc(name)}${mev.state === "unbound" ? `<span class="unbound-tag">未綁定</span>` : ""}</span>
           ${this._statePillHtml(mev.state)}
         </div>
-        <div class="mp-valrow">
+        <div class="mp-valrow"${sc.sensor ? ` data-mi="${esc(sc.sensor)}" title="點擊查看歷史圖表"` : ""}>
           <span class="valdir${this._lastDir["m" + i] ? ` show-${this._lastDir["m" + i]}` : ""}" data-vk="m${i}" aria-hidden="true"><i class="up">▲</i><i class="down">▼</i></span>
           <span class="mp-val" data-val="m${i}">${mev.state === "unbound" || mev.value === null ? "—" : esc(fmt(mev.value, dp))}</span>
           <span class="mp-unit">${esc(mev.unit)}</span>
@@ -1059,6 +1064,22 @@ export class NutrientTankCard extends HTMLElement {
 
   // ---- the ONLY write path: the user's own click on a switch sub-card -------
   _onClick(e) {
+    // v0.1.7: clicking a value row opens the bound sensor's HA more-info
+    // dialog (history chart). Pure navigation — dispatches the standard
+    // hass-more-info event and never calls a service. Gated on the entity
+    // existing in states: no entity → no dialog (HA would not show one).
+    const mi = e.target.closest("[data-mi]");
+    if (mi) {
+      const entityId = mi.dataset.mi;
+      if (entityId && this._hass && this._hass.states && this._hass.states[entityId]) {
+        this.dispatchEvent(new CustomEvent("hass-more-info", {
+          bubbles: true,
+          composed: true,
+          detail: { entityId },
+        }));
+      }
+      return;
+    }
     const target = e.target.closest("[data-act='sw']");
     if (!target || target.disabled) return;
     const entity = target.dataset.entity;
