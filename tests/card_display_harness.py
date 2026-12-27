@@ -356,6 +356,58 @@ with sync_playwright() as pw:
     }""".replace("__TAG__", TAG))
     check("getConfigElement returns editor tag", gce == TAG + "-editor", str(gce))
 
+    # ---- M3: engine degradation — no engine sensors → honest fallback --------
+    # NOTE: rebuild with the FULL config (the badconfig card has no engine
+    # subcard) and use a FRESH element each time — the card caches the engine
+    # scan for 2s, so stale-cache flakiness is avoided by construction.
+    page.evaluate("""() => {
+      const keep = {};
+      for (const [k, v] of Object.entries(window.hass.states)) {
+        const a = v.attributes || {};
+        const isEngine = 'rule_id' in a || 'group_id' in a || 'target' in a || 'faults' in a;
+        if (!isEngine) keep[k] = v;
+      }
+      window.hass = {...window.hass, states: keep};
+      mk(760, CFG, false); // fresh card scans the engine-less states
+    }""".replace("__TAG__", TAG).replace("CFG", __import__("json").dumps(CONFIG)))
+    page.wait_for_timeout(500)
+    got9 = page.evaluate("""() => {
+      const r = document.querySelector('__TAG__').shadowRoot;
+      const panel = r.querySelector('[data-m="engine"]');
+      return {
+        pill: r.querySelector('[data-slot="engine-pill-6"]')?.textContent,
+        empty: panel?.querySelector('.eempty')?.textContent || '',
+        note: panel?.querySelector('.enote')?.textContent || '',
+        rows: panel ? panel.querySelectorAll('.erow').length : -1,
+      };
+    }""".replace("__TAG__", TAG))
+    check("no-engine pill 無引擎", got9["pill"] == "無引擎", str(got9["pill"]))
+    check("no-engine honest fallback text", "未偵測到" in got9["empty"], got9["empty"][:60])
+    check("no-engine keeps annotation", "非事實溯源" in got9["note"], got9["note"][:80])
+    check("no-engine zero rows", got9["rows"] == 0, str(got9["rows"]))
+
+    # epoch formatting: a rule with last_fired renders a readable time, not a raw float
+    page.evaluate("""() => {
+      window.hass = {...window.hass, states: {...window.hass.states, "sensor.rule_with_epoch": {
+        state: "no_match",
+        attributes: {
+          rule_id: "r_epoch", group_id: "g_epoch", group: "測試",
+          matched: false,
+          conditions: [{kind: "compare", entity: "sensor.t1_level", op: "le", resolved: 0.4, current: 1.15, matched: false}],
+          actions: [{kind: "device_turn_on", target: "switch.t1_refill"}],
+          last_fired: 1797760761.827, fired_count: 7, actuation_enabled: true,
+        },
+      }}};
+      mk(760, CFG, false); // fresh element → fresh engine scan
+    }""".replace("CFG", __import__("json").dumps(CONFIG)))
+    page.wait_for_timeout(500)
+    epoch_txt = page.evaluate("""() => {
+      const panel = document.querySelector('__TAG__').shadowRoot.querySelector('[data-m="engine"]');
+      return panel ? panel.textContent : '';
+    }""".replace("__TAG__", TAG))
+    check("epoch rendered as time, not raw float", "1797760761" not in epoch_txt and "×7" in epoch_txt, epoch_txt[:200])
+    page.locator("#fixture").screenshot(path=str(OUT / "light_epoch_engine_760.png"))
+
     chromium.close()
 
 print()
