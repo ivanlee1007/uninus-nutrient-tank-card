@@ -287,6 +287,77 @@ with sync_playwright() as pw:
         cols: getComputedStyle(r.querySelector('.subgrid')).gridTemplateColumns.split(' ').length,
       };
     }""".replace("__TAG__", TAG)
+    # ---- v0.1.5: health tile redesign (pill in name row + inline reasons) ----
+    # The alarm-state health tile used to stack 大字警告 (32px) + one <li> per
+    # reason (17px each) → 125px tile that drove row 2's height (stretched the
+    # temp tile with it). Now: level pill in the name row + ONE inline reason
+    # line → ~67px, and row 2 goes back to being driven by the temp tile.
+    # Mirror 東1桶's live alarm state: ph 8.36 (>7) + ec 0.51 (<0.8) →
+    # health 警告 with two reasons joined by " · ".
+    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": FENG0})
+    page.wait_for_timeout(400)
+    page.evaluate("(s) => push(s)", {
+        "sensor.t1_ph": {"state": "8.36", "attributes": {"unit_of_measurement": ""}},
+        "sensor.t1_ec": {"state": "0.51", "attributes": {"unit_of_measurement": "mS/cm"}},
+    })
+    page.wait_for_timeout(600)
+    gotV15 = page.evaluate("""() => {
+      const host = document.querySelector('__TAG__');
+      const r = host.shadowRoot;
+      const tile = r.querySelector('.mpanel[data-m="health"]');
+      const tempTile = r.querySelector('.mpanel[data-m="temp"]');
+      const pill = tile.querySelector('.mp-top .pill');
+      const inline = tile.querySelector('.h-inline');
+      return {
+        tileH: Math.round(tile.getBoundingClientRect().height),
+        tempH: Math.round(tempTile.getBoundingClientRect().height),
+        cardH: Math.round(host.getBoundingClientRect().height),
+        pillTxt: pill ? pill.textContent : null,
+        pillCls: pill ? pill.className : null,
+        inlineTxt: inline ? inline.textContent : null,
+        inlineH: inline ? Math.round(inline.getBoundingClientRect().height) : 0,
+        oldGone: r.querySelectorAll('.h-level,.h-reasons').length,
+      };
+    }""".replace("__TAG__", TAG))
+    # The tile BOX stretches to the grid row (borders align with the temp
+    # tile, whitespace at the bottom) — what matters: its ~67px of CONTENT no
+    # longer drives row 2. Old markup: 2 reasons → 125px tile → row 125 →
+    # card 424 (東1桶 live); 6 reasons → ~197px → card ~490.
+    check("v0.1.5: health tile no longer drives row 2 (height == temp tile)",
+          gotV15["tileH"] == gotV15["tempH"], str(gotV15))
+    check("v0.1.5: 2-reason alarm card ≤ 410px (live was 424, 6-reason ~490)",
+          gotV15["cardH"] <= 410, str(gotV15["cardH"]))
+    check("v0.1.5: no .h-level/.h-reasons left", gotV15["oldGone"] == 0, str(gotV15["oldGone"]))
+    check("v0.1.5: level is a 警告/high pill", gotV15["pillTxt"] == "警告" and "high" in (gotV15["pillCls"] or ""), str(gotV15))
+    check("v0.1.5: reasons inline, · -joined, warn-styled, single line",
+          gotV15["inlineTxt"] == "pH 高於警戒 · EC 低於警戒" and gotV15["inlineH"] <= 20, str(gotV15))
+    print(f"       [info] v0.1.5 health tile: content ~67px, box {gotV15['tileH']}px (== temp {gotV15['tempH']}px), card {gotV15['cardH']}px, reasons '{gotV15['inlineTxt']}'")
+    page.locator("#fixture").screenshot(path=str(OUT / "light_compact_424_v015_health.png"))
+    # good state: pill 良好/good, reasons muted single line
+    page.evaluate("(s) => push(s)", {
+        "sensor.t1_ph": {"state": "6.55", "attributes": {"unit_of_measurement": ""}},
+        "sensor.t1_ec": {"state": "1.59", "attributes": {"unit_of_measurement": "mS/cm"}},
+    })
+    page.wait_for_timeout(600)
+    gotV15ok = page.evaluate("""() => {
+      const host = document.querySelector('__TAG__');
+      const r = host.shadowRoot;
+      const tile = r.querySelector('.mpanel[data-m="health"]');
+      const tempTile = r.querySelector('.mpanel[data-m="temp"]');
+      const pill = tile.querySelector('.mp-top .pill');
+      return {tileH: Math.round(tile.getBoundingClientRect().height),
+              tempH: Math.round(tempTile.getBoundingClientRect().height),
+              cardH: Math.round(host.getBoundingClientRect().height),
+              pillTxt: pill ? pill.textContent : null,
+              pillCls: pill ? pill.className : null,
+              inlineCls: tile.querySelector('.h-inline')?.className || null};
+    }""".replace("__TAG__", TAG))
+    check("v0.1.5: good state → 良好/good pill, tile == temp, reasons muted",
+          gotV15ok["pillTxt"] == "良好" and "good" in (gotV15ok["pillCls"] or "")
+          and gotV15ok["tileH"] == gotV15ok["tempH"]
+          and gotV15ok["inlineCls"] == "h-inline", str(gotV15ok))
+    print(f"       [info] v0.1.5 good state: card {gotV15ok['cardH']}px, tile {gotV15ok['tileH']}px (== temp {gotV15ok['tempH']}px)")
+
     # subtitle rendering when SET still works (compact, 424px)
     page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": {**FENG1, "tank": {**FENG1["tank"], "subtitle": "葉萵苣"}}})
     page.wait_for_timeout(500)

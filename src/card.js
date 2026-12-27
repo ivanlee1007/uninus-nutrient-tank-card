@@ -248,17 +248,9 @@ button{font:inherit;cursor:pointer}
 .shell.dark .mode-switch[aria-checked="true"] .switch-track{background:#f4cf5a}
 .shell.dark .mode-switch[aria-checked="true"] .switch-track::after{background:#10171b}
 
-/* ===== health sub-card ===== */
-.h-reasons{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;
-  font-size:11.5px;color:var(--muted-line)}
-.h-reasons li{display:flex;gap:6px;align-items:baseline;overflow-wrap:anywhere}
-.h-reasons li::before{content:'\\00B7';color:var(--muted);flex:none}
-.h-reasons li.warn{color:var(--high);font-weight:700}
-.h-level{font-size:22px;font-weight:800;letter-spacing:-.02em}
-.h-level.good{color:var(--good)}
-.h-level.caution{color:var(--wait)}
-.h-level.warning{color:var(--high)}
-.h-level.noread{color:var(--muted)}
+/* ===== health sub-card (v0.1.5: level pill in name row + single-line reasons) ===== */
+.h-inline{font-size:11.5px;line-height:1.45;color:var(--muted-line);overflow-wrap:anywhere}
+.h-inline.warn{color:var(--high);font-weight:700}
 
 /* ===== engine sub-card (read-only fingerprint layer) ===== */
 .erows{display:flex;flex-direction:column;gap:4px;margin-top:2px}
@@ -410,10 +402,10 @@ button{font:inherit;cursor:pointer}
 `;
 
 const HEALTH_META = {
-  good: { cls: "good", text: "良好" },
-  caution: { cls: "caution", text: "注意" },
-  warning: { cls: "warning", text: "警告" },
-  noread: { cls: "noread", text: "無讀值" },
+  good: { pill: "good", text: "良好" },
+  caution: { pill: "wait", text: "注意" },
+  warning: { pill: "high", text: "警告" },
+  noread: { pill: "", text: "無讀值" },
 };
 
 const ENGINE_KIND_LABEL = { group: "群組", rule: "規則", demand: "需求", fault: "故障" };
@@ -711,16 +703,21 @@ export class NutrientTankCard extends HTMLElement {
         <div class="mp-top">
           <span class="mp-ic" aria-hidden="true">${HEALTH_SVG}</span>
           <span class="mp-name">桶健康狀態</span>
+          <span class="${["pill", meta.pill, "mp-state"].filter(Boolean).join(" ")}" data-slot="health-level-${i}">${esc(meta.text)}</span>
         </div>
-        <div class="mp-valrow"><span class="h-level ${meta.cls}" data-slot="health-level-${i}">${esc(meta.text)}</span></div>
-        <ul class="h-reasons" data-slot="health-reasons-${i}">${this._healthReasonsHtml(h)}</ul>
+        <div class="h-inline${h.level === "warning" ? " warn" : ""}" data-slot="health-reasons-${i}">${this._healthReasonsHtml(h)}</div>
       </div>`;
   }
 
+  // v0.1.5: reasons flow as ONE inline line joined by " · " — the stacked
+  // <ul> (one <li> per reason) was the alarm-state height driver (125px tile,
+  // and it stretched the whole grid row with it).
+  _healthReasonsText(h) {
+    return (h.reasons || []).slice(0, 6).join(" · ");
+  }
+
   _healthReasonsHtml(h) {
-    return (h.reasons || []).slice(0, 6)
-      .map((r) => `<li class="${h.level === "warning" && /警戒|過低|過高/.test(r) ? "warn" : ""}">${esc(r)}</li>`)
-      .join("");
+    return esc(this._healthReasonsText(h));
   }
 
   _engineHtml(sc, i, ev) {
@@ -952,12 +949,16 @@ export class NutrientTankCard extends HTMLElement {
     const levelEl = root.querySelector(`[data-slot="health-level-${i}"]`);
     if (levelEl) {
       levelEl.textContent = meta.text;
-      levelEl.className = `h-level ${meta.cls}`;
+      levelEl.className = ["pill", meta.pill, "mp-state"].filter(Boolean).join(" ");
     }
     const reasonsEl = root.querySelector(`[data-slot="health-reasons-${i}"]`);
     if (reasonsEl) {
-      const html = this._healthReasonsHtml(h);
-      if (reasonsEl.innerHTML !== html) reasonsEl.innerHTML = html;
+      // plain text via textContent — reasons are user-configured sensor names,
+      // never HTML; no innerHTML on this path since v0.1.5
+      const txt = this._healthReasonsText(h);
+      if (reasonsEl.textContent !== txt) reasonsEl.textContent = txt;
+      const cls = `h-inline${h.level === "warning" ? " warn" : ""}`;
+      if (reasonsEl.className !== cls) reasonsEl.className = cls;
     }
   }
 
