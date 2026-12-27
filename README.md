@@ -1,5 +1,7 @@
 # UNiNUS 養液桶卡片（Nutrient Tank Card）
 
+![預覽](assets/preview.png)
+
 Home Assistant Lovelace 卡片——養液桶**純顯示**：液位動畫、水質指標（pH／EC／DO／水溫）、
 手動開關切換、桶健康狀態、規則引擎狀態。
 
