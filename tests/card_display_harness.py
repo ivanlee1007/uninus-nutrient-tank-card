@@ -356,6 +356,119 @@ with sync_playwright() as pw:
     }""".replace("__TAG__", TAG))
     check("getConfigElement returns editor tag", gce == TAG + "-editor", str(gce))
 
+    # ---- v0.1.1 regression: bubbled native events from HA controls ----------
+    # The REAL ha-entity-picker contains an inner <input>; typing fires a
+    # native `change` that bubbles to the editor shell. The guard must route
+    # those to the picker's own value-changed listener ONLY — the generic
+    # [data-tf]/[data-sf] branches must never see them (dirty-value overwrite).
+    page.evaluate("""() => {
+      if (!customElements.get('ha-entity-picker')) {
+        customElements.define('ha-entity-picker', class extends HTMLElement {
+          connectedCallback() {
+            if (this._built) return;
+            this._built = true;
+            const inp = document.createElement('input');
+            inp.className = 'fake-inner';
+            inp.addEventListener('change', () => {
+              // mimic the real picker: inner input change bubbles AND the
+              // picker fires its own value-changed with the picked value
+              this.dispatchEvent(new CustomEvent('value-changed', {
+                detail: {value: this.value || null}, bubbles: true, composed: true,
+              }));
+            });
+            this.append(inp);
+          }
+          set value(v) { this._value = v; const i = this.querySelector('input'); if (i) i.value = v || ''; }
+          get value() { return this._value; }
+          set hass(v) { this._hass = v; }
+          set selector(v) { this._selector = v; }
+        });
+      }
+      if (!customElements.get('ha-switch')) {
+        customElements.define('ha-switch', class extends HTMLElement {
+          connectedCallback() {
+            if (this._built) return;
+            this._built = true;
+            const btn = document.createElement('button');
+            btn.addEventListener('click', () => {
+              this.checked = !this.checked;
+              this.dispatchEvent(new Event('change', {bubbles: true, composed: true}));
+            });
+            this.append(btn);
+          }
+          set checked(v) { this._checked = v; }
+          get checked() { return this._checked; }
+          set hass(v) { this._hass = v; }
+        });
+      }
+    }""")
+    page.evaluate("""() => {
+      window.editorEvents = [];
+      document.body.innerHTML = '<div id="edfixture" style="width:640px;padding:10px;background:#F4F6FA"></div>';
+      const ed = document.createElement('__EDTAG__');
+      ed.addEventListener('config-changed', (e) => window.editorEvents.push(e.detail.config));
+      ed.setConfig(JSON.parse(JSON.stringify(CFG)));
+      ed.hass = window.hass;   // first hass arrival triggers _enhance with the fakes present
+      document.querySelector('#edfixture').append(ed);
+      window.ed = ed;
+    }""".replace("__EDTAG__", TAG + "-editor").replace("CFG", __import__("json").dumps(CONFIG)))
+    page.wait_for_timeout(400)
+    gotE = page.evaluate("""() => {
+      const r = window.ed.shadowRoot;
+      return {
+        pickers: r.querySelectorAll('ha-entity-picker').length,
+        switches: r.querySelectorAll('ha-switch').length,
+        plainInputs: r.querySelectorAll('input[data-entity]').length,
+      };
+    }""")
+    check("enhance: entity inputs upgraded to pickers", gotE["pickers"] >= 4 and gotE["plainInputs"] == 0, str(gotE))
+    check("enhance: bool checkboxes upgraded to ha-switch", gotE["switches"] >= 1, str(gotE))
+
+    # dirty bubbled change from a picker's inner input must NOT corrupt config
+    page.evaluate("""() => {
+      const picker = window.ed.shadowRoot.querySelector('[data-tf="name"] ~ ha-entity-picker, ha-entity-picker[data-tf]')
+        || window.ed.shadowRoot.querySelector('ha-entity-picker');
+      const inner = picker.querySelector('input');
+      inner.value = 'DIRTY-VALUE';
+      inner.dispatchEvent(new Event('change', {bubbles: true}));
+    }""")
+    page.wait_for_timeout(200)
+    dirty = page.evaluate("""() => {
+      const evs = window.editorEvents;
+      if (!evs.length) return 'no-event';
+      const last = evs[evs.length - 1];
+      return JSON.stringify(last.tank);
+    }""")
+    check("bubbled inner-input change does not dirty tank config",
+          "DIRTY-VALUE" not in str(dirty) and "level_sensor" in str(dirty), str(dirty)[:160])
+    # the picker's own value-changed path still drives config (upgrade intact)
+    page.evaluate("""() => {
+      const picker = window.ed.shadowRoot.querySelector('ha-entity-picker[data-tf="level_sensor"]');
+      picker.value = 'sensor.upgraded_ok';
+      picker.querySelector('input').dispatchEvent(new Event('change', {bubbles: true}));
+    }""")
+    page.wait_for_timeout(200)
+    upgraded = page.evaluate("""() => {
+      const evs = window.editorEvents;
+      return evs.length ? evs[evs.length - 1].tank.level_sensor : null;
+    }""")
+    check("picker value-changed still writes config", upgraded == "sensor.upgraded_ok", str(upgraded))
+    # ha-switch toggle path
+    page.evaluate("""() => {
+      const sw = window.ed.shadowRoot.querySelector('ha-switch[data-sf="enabled"]');
+      if (sw) sw.querySelector('button').click();
+    }""")
+    page.wait_for_timeout(200)
+    swt = page.evaluate("""() => {
+      const evs = window.editorEvents;
+      if (!evs.length) return null;
+      const sc = evs[evs.length - 1].subcards.find((s) => s.type === 'metric');
+      return sc ? sc.enabled : 'none';
+    }""")
+    check("ha-switch toggle writes enabled", swt is False or swt is True, str(swt))
+    ws3 = page.evaluate("() => window.wsCalls.length")
+    check("editor+enhance zero WS calls", ws3 == 0, str(ws3))
+
     # ---- M3: engine degradation — no engine sensors → honest fallback --------
     # NOTE: rebuild with the FULL config (the badconfig card has no engine
     # subcard) and use a FRESH element each time — the card caches the engine
