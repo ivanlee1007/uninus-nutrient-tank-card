@@ -1,6 +1,6 @@
 # UNiNUS Nutrient Tank Card — 開發計畫
 
-> 版本：v0.1.0（M0–M3、M5 ✅・M4 已自本案移除）｜日期：2026-12-27｜狀態：v0.1.0 已發布
+> 版本：v0.1.1（M0–M3、M5 ✅・M4 已自本案移除）｜日期：2026-12-27｜狀態：v0.1.1 已發布（released + .223 實機驗證）
 > 來源：自 [uninus-nutrient-tank](https://github.com/ivanlee1007/uninus-nutrient-tank) 抽離前台 Lovelace 卡片；
 > 後端控制邏輯交由 [uninus-greenhouse-rule-engine](https://github.com/ivanlee1007/uninus-greenhouse-rule-engine) 與
 > [uninus-water-control](https://github.com/ivanlee1007/uninus-water-control) 處理。
@@ -159,5 +159,5 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 ## 11. 未決事項
 
 - 水質告警「觸發」（事件／通知）若要在引擎時代保留：獨立工作線（引擎規則 fire_event），與本卡無關——過渡期舊整合繼續發事件。
-- compact 模式細部（舊卡 compact_tide／compact_echo 是否移植）：M1 後依實際版面需求評估。
+- compact 模式細部（舊卡 compact_tide／compact_echo 是否移植）：✅ 已評估（2026-12-27）——**不移植**。理由：兩者是舊卡固定 compact 網格幾何的裝飾變體（tide＝瓷磚底部淡色水位填充 `--tide`、echo＝前值留影 `.wake` 圓點，皆綁舊卡 `.mpanel[data-state]` 版面）；新卡版面是主卡全幅＋子卡回應式網格，metric 磚已帶完整動畫堆疊（流光／呼吸／閃光迴圈／▲▼方向），移植＝為沒有需求的美學變體重做幾何。若未來使用者指名要特定 compact 視覺，再依新版面重新設計。
 - 多桶總覽卡（farm rollup）：獨立卡片類型，本案範圍外。

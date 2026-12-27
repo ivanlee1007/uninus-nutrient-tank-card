@@ -70,6 +70,18 @@ test("constants are frozen in shape", () => {
   assert.deepEqual(SUBCARD_TYPES, ["metric", "switch", "health", "engine"]);
 });
 
+test("card stub config carries no type key (picker write-side contract)", async () => {
+  // Family rule (rule-engine-card v0.3.2): the Lovelace picker seeds
+  // {type: 'custom:<tag>'} and spreads getStubConfig() over it — a `type`
+  // in the stub can overwrite the correct prefixed type and disable Save.
+  // card.js extends HTMLElement (browser-only), so stub it for the import.
+  globalThis.HTMLElement = globalThis.HTMLElement || class {};
+  const { NutrientTankCard } = await import("../src/card.js");
+  const stub = NutrientTankCard.getStubConfig();
+  assert.equal(typeof stub, "object");
+  assert.ok(!("type" in stub), `stub must not carry a type key, got ${JSON.stringify(stub)}`);
+});
+
 // ------------------------------------------------------------------ formatting
 test("fmt fixes decimals", () => {
   assert.equal(fmt(1.2345, 2), "1.23");

@@ -428,8 +428,13 @@ export class NutrientTankCard extends HTMLElement {
     return document.createElement("uninus-nutrient-tank-card-editor");
   }
 
+  // Family-verified convention (rule-engine-card v0.3.2, official docs):
+  // the stub must NOT carry a `type` key — the picker seeds
+  // {type: 'custom:<tag>'} and spreads the stub over it; a type here can
+  // overwrite the correct prefixed type (write-side twin of the v0.3.1
+  // picker-spinner bug).
   static getStubConfig() {
-    return { type: "custom:uninus-nutrient-tank-card" };
+    return {};
   }
 
   setConfig(config) {
