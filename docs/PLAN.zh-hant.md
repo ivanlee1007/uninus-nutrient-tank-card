@@ -105,7 +105,7 @@ display:
 ## 5. 版面
 
 - **主卡全幅寬**：液位玻璃缸動畫（移植舊卡 `.vessel` 幾何：70×88px × scale(1.6)、rim 到 y=-6.5px、wrapper 152px、`transform-origin:0 -18px`）＋大數值＋▲▼＋與補水帶關係＋量程/帶/告警面板。
-- **子卡半幅寬**：grid（≥720px 兩欄；窄屏單欄堆疊）。container query 依卡片自身寬度自適應（舊卡 ≥720px 斷點慣例）。
+- **子卡半幅寬**：grid 兩欄為預設常態；僅卡片內容盒 ≤319px（卡片寬 ≤~349px）時單欄堆疊。container query 依卡片自身寬度自適應。（2026-12-27 修正：原 559px 內容盒斷點使 4 欄 sections 儀表板的 ~424px 卡片恆為單欄全寬，與「子卡半幅」聲明矛盾；見決策紀錄。）
 - 深色模式跟隨 HA 主題（移植舊卡 palette tokens；淺／深雙色皆須視覺驗證）。
 - reduced-motion：停止動畫、保留靜態箭頭／狀態。
 
@@ -155,6 +155,7 @@ hass.states（引擎感測器）──▶ model.fingerprintEngine ──▶ engi
 | 2026-12-27 | 設定存 Lovelace card config（無後端、無 WS）；範圍＝門檻實體優先＋字面備援。 |
 | 2026-12-27 | 舊整合保留並行；退役為獨立遷移里程碑。 |
 | 2026-12-27 | repo/tag：`uninus-nutrient-tank-card`；v1 顯示模式 standard＋compact。 |
+| 2026-12-27 | 子卡網格斷點 559→319（內容盒，v0.1.3）：實機 4 欄 sections 儀表板卡片 ~424px 必須兩欄半幅（使用者要求）；單欄堆疊僅保留給 ≤~349px 極窄容器。 |
 
 ## 11. 未決事項
 

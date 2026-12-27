@@ -118,10 +118,13 @@ button{font:inherit;cursor:pointer}
 .cfgerr ul{margin:4px 0 0;padding-left:18px}
 .cfgerr li{overflow-wrap:anywhere}
 
-/* ===== layout: main card full width; sub-card grid below (half width) ===== */
+/* ===== layout: main card full width; sub-card grid below (half width) =====
+   Two columns are the normal case (a 4-column sections-view dashboard gives
+   ~424px cards); stacking to one column is reserved for genuinely narrow
+   containers (card <= ~349px, i.e. content box <= 319px). ================== */
 .layout{display:flex;flex-direction:column;gap:9px}
 .subgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-@container card (max-width:559px){.subgrid{grid-template-columns:1fr}}
+@container card (max-width:319px){.subgrid{grid-template-columns:1fr}}
 .subgrid>.mpanel:only-child{grid-column:1/-1}
 
 /* ===== panels ===== */

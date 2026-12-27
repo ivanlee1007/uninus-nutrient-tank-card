@@ -222,15 +222,29 @@ with sync_playwright() as pw:
     check("compact mode attr", got3["mode"] == "compact", str(got3["mode"]))
     check("compact vessel scaled", got3["vesselScale"].startswith("matrix"), str(got3["vesselScale"]))
 
-    # ---- narrow width: subgrid collapses to 1 column -------------------------
-    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 420, "cfg": CONFIG})
+    # ---- dashboard column width: 4-col sections view gives ~424px cards;
+    #      subcards MUST be two columns there (user requirement 2026-12-27) ---
+    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": CONFIG})
+    page.wait_for_timeout(500)
+    got424 = page.evaluate("""() => {
+      const r = document.querySelector('__TAG__').shadowRoot;
+      const sg = r.querySelector('.subgrid');
+      const cols = getComputedStyle(sg).gridTemplateColumns.split(' ').map(parseFloat);
+      return { n: cols.length, tile: Math.round(cols[0]), kids: sg.children.length };
+    }""".replace("__TAG__", TAG))
+    check("424px dashboard col: subgrid 2 columns", got424["n"] == 2, str(got424))
+    check("424px: tiles ~half width", 185 <= got424["tile"] <= 200, str(got424["tile"]))
+    page.locator("#fixture").screenshot(path=str(OUT / "light_dashboard_424.png"))
+
+    # ---- genuinely narrow: subgrid collapses to 1 column ---------------------
+    page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 320, "cfg": CONFIG})
     page.wait_for_timeout(500)
     cols = page.evaluate("""() => {
       const r = document.querySelector('__TAG__').shadowRoot;
       return getComputedStyle(r.querySelector('.subgrid')).gridTemplateColumns.split(' ').length;
     }""".replace("__TAG__", TAG))
-    check("narrow: subgrid 1 column", cols == 1, str(cols))
-    page.locator("#fixture").screenshot(path=str(OUT / "light_narrow_420.png"))
+    check("very narrow 320px: subgrid 1 column", cols == 1, str(cols))
+    page.locator("#fixture").screenshot(path=str(OUT / "light_narrow_320.png"))
 
     # ---- bad config degrades, never blanks -----------------------------------
     page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 760, "cfg": BAD_CONFIG})
