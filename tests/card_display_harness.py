@@ -287,11 +287,14 @@ with sync_playwright() as pw:
         cols: getComputedStyle(r.querySelector('.subgrid')).gridTemplateColumns.split(' ').length,
       };
     }""".replace("__TAG__", TAG)
-    # ---- v0.1.5: health tile redesign (pill in name row + inline reasons) ----
-    # The alarm-state health tile used to stack 大字警告 (32px) + one <li> per
-    # reason (17px each) → 125px tile that drove row 2's height (stretched the
-    # temp tile with it). Now: level pill in the name row + ONE inline reason
-    # line → ~67px, and row 2 goes back to being driven by the temp tile.
+    # ---- v0.1.5/v0.1.6: health tile redesign + autofit reasons -------------
+    # v0.1.5: level pill in the name row + ONE inline reason line (the stacked
+    # <ul> was the alarm-state height driver). v0.1.6: the reasons text
+    # AUTOFITS — binary search 10–20px (0.5 steps, 4px safety margin) for the
+    # largest font inside the row's spare space — and centers in both axes
+    # (text-align:center + flex centering); the name row stays pinned TOP
+    # (option A: aligns with sibling tiles). Content-driven: short text hits
+    # the 20px cap, 6 long reasons shrink to ~12.5px, never truncated.
     # Mirror 東1桶's live alarm state: ph 8.36 (>7) + ec 0.51 (<0.8) →
     # health 警告 with two reasons joined by " · ".
     page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": FENG0})
@@ -307,33 +310,78 @@ with sync_playwright() as pw:
       const tile = r.querySelector('.mpanel[data-m="health"]');
       const tempTile = r.querySelector('.mpanel[data-m="temp"]');
       const pill = tile.querySelector('.mp-top .pill');
+      const wrap = tile.querySelector('.h-wrap');
       const inline = tile.querySelector('.h-inline');
+      const tr = tile.getBoundingClientRect();
+      const wr = wrap.getBoundingClientRect();
+      const ir = inline.getBoundingClientRect();
+      const nr = tile.querySelector('.mp-top').getBoundingClientRect();
+      const wcs = getComputedStyle(wrap);
       return {
-        tileH: Math.round(tile.getBoundingClientRect().height),
+        tileH: Math.round(tr.height),
         tempH: Math.round(tempTile.getBoundingClientRect().height),
         cardH: Math.round(host.getBoundingClientRect().height),
         pillTxt: pill ? pill.textContent : null,
         pillCls: pill ? pill.className : null,
         inlineTxt: inline ? inline.textContent : null,
-        inlineH: inline ? Math.round(inline.getBoundingClientRect().height) : 0,
+        inlineH: Math.round(ir.height),
+        fontSize: parseFloat(inline.style.fontSize) || 0,
+        textAlign: getComputedStyle(inline).textAlign,
+        wrapCentered: wcs.display === 'flex' && wcs.alignItems === 'center' && wcs.justifyContent === 'center',
+        vCenterDelta: Math.round(Math.abs((ir.top + ir.height / 2) - (wr.top + wr.height / 2))),
+        hCenterDelta: Math.round(Math.abs((ir.left + ir.width / 2) - (wr.left + wr.width / 2))),
+        nameTopDelta: Math.round(nr.top - tr.top),
         oldGone: r.querySelectorAll('.h-level,.h-reasons').length,
       };
     }""".replace("__TAG__", TAG))
     # The tile BOX stretches to the grid row (borders align with the temp
-    # tile, whitespace at the bottom) — what matters: its ~67px of CONTENT no
-    # longer drives row 2. Old markup: 2 reasons → 125px tile → row 125 →
-    # card 424 (東1桶 live); 6 reasons → ~197px → card ~490.
+    # tile) — what matters: the autofit CONTENT fills the spare space without
+    # driving row 2. Old markup: 2 reasons → 125px tile → row 125 → card 424.
     check("v0.1.5: health tile no longer drives row 2 (height == temp tile)",
           gotV15["tileH"] == gotV15["tempH"], str(gotV15))
-    check("v0.1.5: 2-reason alarm card ≤ 410px (live was 424, 6-reason ~490)",
+    check("v0.1.6: 2-reason alarm card ≤ 410px (live was 424)",
           gotV15["cardH"] <= 410, str(gotV15["cardH"]))
-    check("v0.1.5: no .h-level/.h-reasons left", gotV15["oldGone"] == 0, str(gotV15["oldGone"]))
-    check("v0.1.5: level is a 警告/high pill", gotV15["pillTxt"] == "警告" and "high" in (gotV15["pillCls"] or ""), str(gotV15))
-    check("v0.1.5: reasons inline, · -joined, warn-styled, single line",
-          gotV15["inlineTxt"] == "pH 高於警戒 · EC 低於警戒" and gotV15["inlineH"] <= 20, str(gotV15))
-    print(f"       [info] v0.1.5 health tile: content ~67px, box {gotV15['tileH']}px (== temp {gotV15['tempH']}px), card {gotV15['cardH']}px, reasons '{gotV15['inlineTxt']}'")
-    page.locator("#fixture").screenshot(path=str(OUT / "light_compact_424_v015_health.png"))
-    # good state: pill 良好/good, reasons muted single line
+    check("v0.1.6: no .h-level/.h-reasons left", gotV15["oldGone"] == 0, str(gotV15["oldGone"]))
+    check("v0.1.6: level is a 警告/high pill", gotV15["pillTxt"] == "警告" and "high" in (gotV15["pillCls"] or ""), str(gotV15))
+    check("v0.1.6: reasons · -joined, warn-styled",
+          gotV15["inlineTxt"] == "pH 高於警戒 · EC 低於警戒", str(gotV15))
+    check("v0.1.6: autofit enlarged font (≥15px, base is 11.5)",
+          gotV15["fontSize"] >= 15, str(gotV15["fontSize"]))
+    check("v0.1.6: enlarged text fits spare space (30 ≤ h ≤ 55)",
+          30 <= gotV15["inlineH"] <= 55, str(gotV15["inlineH"]))
+    check("v0.1.6: centered both axes (text-align + flex wrap)",
+          gotV15["textAlign"] == "center" and gotV15["wrapCentered"]
+          and gotV15["vCenterDelta"] <= 2 and gotV15["hCenterDelta"] <= 2, str(gotV15))
+    check("v0.1.6: name row pinned TOP (option A, ≈ border+padding ≤ 10px)",
+          gotV15["nameTopDelta"] <= 10, str(gotV15["nameTopDelta"]))
+    print(f"       [info] v0.1.6 health tile: font {gotV15['fontSize']}px, reasons {gotV15['inlineH']}px, box {gotV15['tileH']}px (== temp {gotV15['tempH']}px), card {gotV15['cardH']}px, centered v/h Δ{gotV15['vCenterDelta']}/{gotV15['hCenterDelta']}px, name top Δ{gotV15['nameTopDelta']}px")
+    page.locator("#fixture").screenshot(path=str(OUT / "light_compact_424_v016_health.png"))
+    # content-driven adaptation probe (white-box): short → 20px cap,
+    # 6-reason worst case → shrinks into [10,13], restore → refits ≥15.
+    probe = page.evaluate("""() => {
+      const host = document.querySelector('__TAG__');
+      const r = host.shadowRoot;
+      const tile = r.querySelector('.mpanel[data-m="health"]');
+      const inline = tile.querySelector('.h-inline');
+      const real = inline.textContent;
+      const out = {};
+      inline.textContent = '液位過低';
+      host._fitHealthReasons(tile);
+      out.shortFs = parseFloat(inline.style.fontSize);
+      inline.textContent = '液位過低 · 液位感測器無讀值 · pH 高於警戒 · EC 低於警戒 · 水溫無讀值 · 溶氧高於警戒';
+      host._fitHealthReasons(tile);
+      out.longFs = parseFloat(inline.style.fontSize);
+      out.longH = Math.round(inline.getBoundingClientRect().height);
+      inline.textContent = real;
+      host._fitHealthReasons(tile);
+      out.restoredFs = parseFloat(inline.style.fontSize);
+      return out;
+    }""".replace("__TAG__", TAG))
+    check("v0.1.6: short text → 20px cap", probe["shortFs"] == 20, str(probe))
+    check("v0.1.6: 6-reason text shrinks into [10,13]px", 10 <= probe["longFs"] <= 13, str(probe))
+    check("v0.1.6: restored text refits ≥ 15px", probe["restoredFs"] >= 15, str(probe))
+    print(f"       [info] v0.1.6 autofit probe: short {probe['shortFs']}px / 6-reason {probe['longFs']}px ({probe['longH']}px) / restored {probe['restoredFs']}px")
+    # good state: pill 良好/good, reasons muted, autofit still enlarges
     page.evaluate("(s) => push(s)", {
         "sensor.t1_ph": {"state": "6.55", "attributes": {"unit_of_measurement": ""}},
         "sensor.t1_ec": {"state": "1.59", "attributes": {"unit_of_measurement": "mS/cm"}},
@@ -345,18 +393,21 @@ with sync_playwright() as pw:
       const tile = r.querySelector('.mpanel[data-m="health"]');
       const tempTile = r.querySelector('.mpanel[data-m="temp"]');
       const pill = tile.querySelector('.mp-top .pill');
+      const inline = tile.querySelector('.h-inline');
       return {tileH: Math.round(tile.getBoundingClientRect().height),
               tempH: Math.round(tempTile.getBoundingClientRect().height),
               cardH: Math.round(host.getBoundingClientRect().height),
               pillTxt: pill ? pill.textContent : null,
               pillCls: pill ? pill.className : null,
-              inlineCls: tile.querySelector('.h-inline')?.className || null};
+              inlineCls: inline?.className || null,
+              fontSize: parseFloat(inline.style.fontSize) || 0};
     }""".replace("__TAG__", TAG))
-    check("v0.1.5: good state → 良好/good pill, tile == temp, reasons muted",
+    check("v0.1.6: good state → 良好/good pill, tile == temp, autofit ≥15px",
           gotV15ok["pillTxt"] == "良好" and "good" in (gotV15ok["pillCls"] or "")
           and gotV15ok["tileH"] == gotV15ok["tempH"]
-          and gotV15ok["inlineCls"] == "h-inline", str(gotV15ok))
-    print(f"       [info] v0.1.5 good state: card {gotV15ok['cardH']}px, tile {gotV15ok['tileH']}px (== temp {gotV15ok['tempH']}px)")
+          and gotV15ok["inlineCls"] == "h-inline"
+          and gotV15ok["fontSize"] >= 15, str(gotV15ok))
+    print(f"       [info] v0.1.6 good state: card {gotV15ok['cardH']}px, tile {gotV15ok['tileH']}px (== temp {gotV15ok['tempH']}px), font {gotV15ok['fontSize']}px")
 
     # subtitle rendering when SET still works (compact, 424px)
     page.evaluate("(a) => mk(a.width, a.cfg, false)", {"width": 424, "cfg": {**FENG1, "tank": {**FENG1["tank"], "subtitle": "葉萵苣"}}})

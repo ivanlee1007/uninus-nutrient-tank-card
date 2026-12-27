@@ -248,8 +248,9 @@ button{font:inherit;cursor:pointer}
 .shell.dark .mode-switch[aria-checked="true"] .switch-track{background:#f4cf5a}
 .shell.dark .mode-switch[aria-checked="true"] .switch-track::after{background:#10171b}
 
-/* ===== health sub-card (v0.1.5: level pill in name row + single-line reasons) ===== */
-.h-inline{font-size:11.5px;line-height:1.45;color:var(--muted-line);overflow-wrap:anywhere}
+/* ===== health sub-card (v0.1.6: autofit inline reasons; name row pinned top) ===== */
+.h-wrap{flex:1 0 auto;display:flex;align-items:center;justify-content:center;min-height:0}
+.h-inline{font-size:11.5px;line-height:1.45;color:var(--muted-line);overflow-wrap:anywhere;text-align:center;max-width:100%}
 .h-inline.warn{color:var(--high);font-weight:700}
 
 /* ===== engine sub-card (read-only fingerprint layer) ===== */
@@ -473,6 +474,7 @@ export class NutrientTankCard extends HTMLElement {
   disconnectedCallback() {
     for (const timer of Object.values(this._dirTimers)) clearTimeout(timer);
     this._dirTimers = {};
+    if (this._fitRO) { this._fitRO.disconnect(); this._fitRO = null; }
   }
 
   // ---- lifecycle ----------------------------------------------------------
@@ -602,6 +604,8 @@ export class NutrientTankCard extends HTMLElement {
       </div>`;
     this._displayed = {};
     this._panelCache = {};
+    this._fitHealthTiles(root);
+    this._watchHealthGrid(root);
   }
 
   _levelPillHtml(tank, tankEv, level) {
@@ -705,7 +709,7 @@ export class NutrientTankCard extends HTMLElement {
           <span class="mp-name">桶健康狀態</span>
           <span class="${["pill", meta.pill, "mp-state"].filter(Boolean).join(" ")}" data-slot="health-level-${i}">${esc(meta.text)}</span>
         </div>
-        <div class="h-inline${h.level === "warning" ? " warn" : ""}" data-slot="health-reasons-${i}">${this._healthReasonsHtml(h)}</div>
+        <div class="h-wrap"><div class="h-inline${h.level === "warning" ? " warn" : ""}" data-slot="health-reasons-${i}">${this._healthReasonsHtml(h)}</div></div>
       </div>`;
   }
 
@@ -718,6 +722,75 @@ export class NutrientTankCard extends HTMLElement {
 
   _healthReasonsHtml(h) {
     return esc(this._healthReasonsText(h));
+  }
+
+  // ---- v0.1.6: autofit the reasons text to the tile's spare space ----------
+  // The tile BOX is stretched by its grid row (row height = tallest sibling,
+  // usually the temp tile). Fit the reasons to the LARGEST font on a 0.5px
+  // grid (10–20px) whose rendered height stays inside the spare space minus a
+  // 4px safety margin — content-driven: short text grows to the 20px cap, the
+  // current alarm string lands ~17.5px, 6 long reasons shrink to ~12.5px. The
+  // tile never grows the row (except below the 10px floor, where the reasons
+  // win: they are never truncated). Re-runs on text change and on any subgrid
+  // resize (column width, sibling height e.g. a trend arrow appearing).
+  _fitHealthTiles(root) {
+    for (const tile of root.querySelectorAll('.mpanel[data-m="health"]')) {
+      this._fitHealthReasons(tile);
+    }
+  }
+
+  _fitHealthReasons(tile) {
+    const el = tile.querySelector(".h-inline");
+    const wrap = el && el.parentElement;
+    if (!el || !wrap || !wrap.classList.contains("h-wrap")) return;
+    const text = el.textContent;
+    // Clean row budget: hide our OWN text while measuring, so the grid row
+    // reflects the siblings' natural height only. Without this, a longer text
+    // at the stale (larger) font size stretches the row first, and the
+    // inflated sibling height becomes the budget we fit against — the tile
+    // would then stay tall instead of shrinking back to its siblings.
+    const prevDisplay = el.style.display;
+    el.style.display = "none";
+    let cap = -1;
+    for (const sib of tile.parentElement.children) {
+      if (sib !== tile && Math.abs(sib.offsetTop - tile.offsetTop) < 4) {
+        cap = Math.max(cap, sib.clientHeight);
+      }
+    }
+    const chrome = tile.clientHeight - wrap.clientHeight; // padding + name row + gap
+    el.style.display = prevDisplay;
+    // Lone tile (no same-row sibling): the tile IS its own row — there is no
+    // spare space to fill, so enlarging would only grow the card. Base font.
+    const avail = cap < 0 ? 0 : cap - chrome - 4;
+    const key = text + "|" + Math.round(avail) + "|" + Math.round(tile.clientWidth);
+    if (tile._fitKey === key && el.style.fontSize) return;
+    tile._fitKey = key;
+    if (!(avail >= 30)) { el.style.fontSize = ""; return; } // hidden/degenerate: base CSS
+    const fits = (px) => {
+      el.style.fontSize = px + "px";
+      return el.getBoundingClientRect().height <= avail;
+    };
+    if (!fits(10)) { el.style.fontSize = "10px"; return; } // floor: grow slightly, never truncate
+    if (fits(20)) { el.style.fontSize = "20px"; return; }
+    let lo = 10, hi = 20, best = 10;
+    while (hi - lo > 0.5) {
+      const mid = Math.round(((lo + hi) / 2) * 2) / 2;
+      if (mid === lo || mid === hi) break;
+      if (fits(mid)) { best = mid; lo = mid; } else { hi = mid; }
+    }
+    el.style.fontSize = best + "px";
+  }
+
+  _watchHealthGrid(root) {
+    if (this._fitRO) { this._fitRO.disconnect(); this._fitRO = null; }
+    const grid = root.querySelector(".subgrid");
+    if (!grid || typeof ResizeObserver === "undefined") return;
+    this._fitRO = new ResizeObserver(() => {
+      requestAnimationFrame(() => {
+        if (root.isConnected && this._root === root) this._fitHealthTiles(root);
+      });
+    });
+    this._fitRO.observe(grid);
   }
 
   _engineHtml(sc, i, ev) {
@@ -956,9 +1029,15 @@ export class NutrientTankCard extends HTMLElement {
       // plain text via textContent — reasons are user-configured sensor names,
       // never HTML; no innerHTML on this path since v0.1.5
       const txt = this._healthReasonsText(h);
-      if (reasonsEl.textContent !== txt) reasonsEl.textContent = txt;
       const cls = `h-inline${h.level === "warning" ? " warn" : ""}`;
-      if (reasonsEl.className !== cls) reasonsEl.className = cls;
+      let changed = false;
+      if (reasonsEl.textContent !== txt) { reasonsEl.textContent = txt; changed = true; }
+      if (reasonsEl.className !== cls) { reasonsEl.className = cls; changed = true; }
+      // v0.1.6: text/weight changed → refit the autofit font size
+      if (changed) {
+        const tile = reasonsEl.closest(".mpanel");
+        if (tile) this._fitHealthReasons(tile);
+      }
     }
   }
 
